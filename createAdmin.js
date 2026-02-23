@@ -16,8 +16,15 @@ const createAdmin = async () => {
       );
     `);
 
+    // Add OTP columns if they don't exist
+    await pool.query(`
+      ALTER TABLE users 
+      ADD COLUMN IF NOT EXISTS otp VARCHAR(10),
+      ADD COLUMN IF NOT EXISTS otp_expires TIMESTAMP;
+    `);
+
     // You can change these details
-    const newAdmin = await createUser("Admin User", "admin@example.com", "admin123", "admin");
+    const newAdmin = await createUser("Admin User", "suraj261102@gmail.com", "admin123", "admin");
     console.log("Admin created successfully:", newAdmin);
   } catch (error) {
     console.error("Error creating admin:", error.message);

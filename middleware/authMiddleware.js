@@ -1,5 +1,5 @@
 const jwt = require("jsonwebtoken");
-const User = require("../models/user");
+const { pool } = require("../database/postgres");
 
 const protect = async (req, res, next) => {
   try {
@@ -13,7 +13,8 @@ const protect = async (req, res, next) => {
 
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-      req.user = await User.findById(decoded.id).select("-password");
+      const result = await pool.query("SELECT id, name, email, role FROM users WHERE id = $1", [decoded.id]);
+      req.user = result.rows[0];
 
       if (!req.user) {
         return res.status(401).json({ message: "User not found" });
@@ -24,6 +25,13 @@ const protect = async (req, res, next) => {
       return res.status(401).json({ message: "No token provided" });
     }
   } catch (error) {
+    console.error("Auth Middleware Error:", error.message);
+    if (error.name === "JsonWebTokenError") {
+      return res.status(401).json({ message: "Invalid token" });
+    }
+    if (error.name === "TokenExpiredError") {
+      return res.status(401).json({ message: "Token expired" });
+    }
     return res.status(401).json({ message: "Not authorized" });
   }
 };
