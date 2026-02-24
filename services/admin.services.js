@@ -1,7 +1,7 @@
 const jwt = require("jsonwebtoken");
-const nodemailer = require("nodemailer");
 const { pool } = require("../database/postgres");
 const bcrypt = require("bcryptjs");
+const mailer = require("../services/mailer/mailer.services");
 
 // Generate JWT
 const generateToken = (id) => {
@@ -67,24 +67,7 @@ exports.forgotPassword = async (req, res) => {
       email,
     ]);
 
-    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-      return res.status(500).json({ message: "Server email configuration is missing." });
-    }
-
-    const transporter = nodemailer.createTransport({
-      service: "gmail", // Or your SMTP service
-      auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
-      },
-    });
-
-    await transporter.sendMail({
-      from: process.env.EMAIL_USER,
-      to: email,
-      subject: "Password Reset OTP",
-      text: `Your OTP for password reset is: ${otp}. It expires in 10 minutes.`,
-    });
+    await mailer.sendOtpEmail(email, otp);
 
     res.status(200).json({ message: "OTP sent to email" });
   } catch (error) {
@@ -174,6 +157,8 @@ exports.createUser = async (req, res) => {
       "INSERT INTO users (name, email, password, role) VALUES ($1, $2, $3, $4) RETURNING id, name, email, role",
       [name, email, hashedPassword, userRole]
     );
+
+    await mailer.sendWelcomeEmail(email, name, userRole);
 
     res.status(201).json({ message: "User created successfully", user: result.rows[0] });
   } catch (error) {
